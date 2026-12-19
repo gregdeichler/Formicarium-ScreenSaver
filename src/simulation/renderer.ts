@@ -6,23 +6,10 @@ import {
   SurfaceFood,
   WeatherState,
 } from '../types/simulation';
-import { createPhotorealAssets, GrassTuftKind, isImageUsable, PhotorealAssets } from './assets';
+import { createPhotorealAssets, isImageUsable, PhotorealAssets } from './assets';
 import { ColonyEngine } from './colonyEngine';
+import { BotanicalMeadow } from './grass';
 import { GRID_H, GRID_W, HORIZON_BASE_Y } from './terrain';
-
-interface GrassTuft {
-  x: number; // grid x (0..GRID_W)
-  kind: GrassTuftKind;
-  height: number; // grid units
-  widthScale: number;
-  flipX: boolean;
-  layer: 0 | 1; // 0 = back meadow behind ants/food, 1 = front blades overlapping bases
-  stiffness: number;
-  phase: number;
-  baseLean: number;
-  shadeOffset: number; // subtle botanical luminance variation (-0.12..+0.12)
-  sinkY: number; // slight vertical ground embedding
-}
 
 interface RainDrop {
   x: number;
@@ -93,7 +80,7 @@ export class FormicariumRenderer {
   private cachedCompW = 0;
   private cachedCompH = 0;
 
-  private grassTufts: GrassTuft[] = [];
+  private meadow = new BotanicalMeadow();
   private rainDrops: RainDrop[] = [];
   private glassBeads: GlassBead[] = [];
   private splashes: SplashRipple[] = [];
@@ -123,77 +110,6 @@ export class FormicariumRenderer {
   }
 
   private initAtmosphere(): void {
-    // Rich overlapping photorealistic botanical grass tufts across two depth planes:
-    // Layer 0 (back dense meadow behind ants & food) + Layer 1 (foreground tufts framing the glass)
-    const backCount = 46;
-    for (let i = 0; i < backCount; i++) {
-      const gx = (i / (backCount - 1)) * GRID_W + (Math.random() - 0.5) * 6.5;
-      const distFromEntrance = Math.abs(gx - 238);
-      // Leave a natural sandy crater opening directly around the anthill peak
-      if (distFromEntrance < 11) continue;
-
-      const nearMound = distFromEntrance < 28 ? 0.52 + ((distFromEntrance - 11) / 17) * 0.48 : 1.0;
-      const r = Math.random();
-      const kind: GrassTuftKind =
-        r < 0.44 ? 'lush' : r < 0.74 ? 'tall' : r < 0.9 ? 'clover' : 'wildflower';
-      const baseH =
-        kind === 'tall'
-          ? 18 + Math.random() * 6
-          : kind === 'wildflower'
-          ? 14 + Math.random() * 4.5
-          : kind === 'clover'
-          ? 11 + Math.random() * 3.8
-          : 14 + Math.random() * 5;
-
-      this.grassTufts.push({
-        x: clamp(gx, -4, GRID_W + 4),
-        kind,
-        height: baseH * nearMound,
-        widthScale: 0.96 + Math.random() * 0.3,
-        flipX: Math.random() < 0.5,
-        layer: 0,
-        stiffness: 0.78 + Math.random() * 0.45,
-        phase: Math.random() * Math.PI * 2,
-        baseLean: (Math.random() - 0.5) * 0.08,
-        shadeOffset: -0.14 + Math.random() * 0.12,
-        sinkY: 2.2 + Math.random() * 1.4,
-      });
-    }
-
-    const frontCount = 34;
-    for (let i = 0; i < frontCount; i++) {
-      const gx = ((i + 0.35) / frontCount) * GRID_W + (Math.random() - 0.5) * 7.5;
-      const distFromEntrance = Math.abs(gx - 238);
-      if (distFromEntrance < 16) continue;
-
-      const nearMound = distFromEntrance < 32 ? 0.46 + ((distFromEntrance - 16) / 16) * 0.54 : 1.0;
-      const r = Math.random();
-      const kind: GrassTuftKind =
-        r < 0.48 ? 'clover' : r < 0.8 ? 'lush' : r < 0.93 ? 'wildflower' : 'tall';
-      const baseH =
-        kind === 'clover'
-          ? 9 + Math.random() * 3.5
-          : kind === 'wildflower'
-          ? 11 + Math.random() * 3.5
-          : kind === 'tall'
-          ? 13 + Math.random() * 4
-          : 10.5 + Math.random() * 3.8;
-
-      this.grassTufts.push({
-        x: clamp(gx, -4, GRID_W + 4),
-        kind,
-        height: baseH * nearMound,
-        widthScale: 0.92 + Math.random() * 0.28,
-        flipX: Math.random() < 0.5,
-        layer: 1,
-        stiffness: 0.85 + Math.random() * 0.4,
-        phase: Math.random() * Math.PI * 2,
-        baseLean: (Math.random() - 0.5) * 0.06,
-        shadeOffset: -0.02 + Math.random() * 0.14,
-        sinkY: 2.6 + Math.random() * 1.5,
-      });
-    }
-
     // Multi-depth raindrops (midground crisp + foreground bokeh streaks)
     for (let i = 0; i < 280; i++) {
       this.rainDrops.push({
@@ -396,8 +312,9 @@ export class FormicariumRenderer {
     this.drawPhotorealSky(ctx, width, skyBottomPx, safeDt, weather, activeWind);
     this.drawLightning(ctx, width, skyBottomPx, safeDt, weather);
 
-    // 2. BACK LAYER OF PHOTOREALISTIC RIBBON GRASS BLADES
-    this.drawGrassLayer(ctx, scaleX, scaleY, engine, weather, activeWind, 0);
+    // 2. ADVANCE STIFF CANTILEVER GRASS PHYSICS & DRAW BACK + MIDGROUND MEADOW
+    this.meadow.update(safeDt, weather);
+    this.meadow.drawStage(ctx, scaleX, scaleY, engine, weather, 'back');
 
     // 3. EXCAVATED ANTHILL CRATER MOUND (GRANULAR SAND/CLAY GRAINS)
     this.drawMoundGrains(ctx, scaleX, scaleY, engine, weather);
@@ -432,8 +349,8 @@ export class FormicariumRenderer {
     // 10. EXCAVATED DIRT CRUMBS & TROPHALLAXIS LIQUID DROPLET PULSES
     this.drawParticlesAndPulses(ctx, scaleX, scaleY, engine);
 
-    // 11. FOREGROUND BOTANICAL GRASS BLADES (overlapping surface ants for 3D depth)
-    this.drawGrassLayer(ctx, scaleX, scaleY, engine, weather, activeWind, 1);
+    // 11. FOREGROUND BOTANICAL GRASS BLADES, CLOVERS & MOSSY TURF (overlapping surface ants for 3D depth)
+    this.meadow.drawStage(ctx, scaleX, scaleY, engine, weather, 'front');
 
     // 12. ORGANIC TOPSOIL MOSS & HORIZON BLEND LIP
     this.drawHorizonOrganicBlend(ctx, width, scaleX, scaleY, engine, weather);
@@ -640,142 +557,6 @@ export class FormicariumRenderer {
       ctx.fillStyle = `rgba(255, 238, 210, ${0.14 * dim})`;
       ctx.fillRect(px - rad * 0.35, py - rad * 0.45, rad * 0.45, rad * 0.35);
     }
-  }
-
-  /**
-   * Renders photorealistic studio-macro botanical grass, clover, and wildflower tufts
-   * with multi-strip quadratic wind bending so the actual photographic blades curve
-   * organically in real local gusts, shaded smoothly to match live sky lighting.
-   */
-  private drawGrassLayer(
-    ctx: CanvasRenderingContext2D,
-    scaleX: number,
-    scaleY: number,
-    engine: ColonyEngine,
-    weather: WeatherState,
-    activeWind: number,
-    targetLayer: 0 | 1
-  ): void {
-    const daylight = weather.isDay
-      ? 0.76 + clamp(weather.sunElevation, 0, 1) * 0.28 - weather.rainIntensity * 0.16
-      : 0.29;
-    const isGolden = weather.isDay && weather.sunElevation < 0.24 && weather.rainIntensity < 0.35;
-    const snowFrost = clamp(weather.snowIntensity * 0.85 + (weather.temperatureC < 0 ? 0.25 : 0), 0, 1);
-
-    // Precompute one shared filter per depth plane for 60 FPS performance
-    const layerMult = targetLayer === 0 ? 0.84 : 1.02;
-    const brightPct = Math.round(clamp(daylight * layerMult * 100, 26, 108));
-    const satPct = weather.isDay
-      ? isGolden
-        ? 110
-        : Math.round(98 - snowFrost * 24 + weather.rainIntensity * 12)
-      : 56;
-    const sepiaPct = isGolden ? 18 : 0;
-    const hueDeg = !weather.isDay ? 14 : isGolden ? -6 : 0;
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.filter = `brightness(${brightPct}%) saturate(${satPct}%) sepia(${sepiaPct}%) hue-rotate(${hueDeg}deg)`;
-
-    const slices = 5;
-
-    for (let i = 0; i < this.grassTufts.length; i++) {
-      const tuft = this.grassTufts[i];
-      if (tuft.layer !== targetLayer) continue;
-
-      const sprite = this.assets.grassSprites[tuft.kind];
-      if (!sprite || sprite.width === 0 || sprite.height === 0) continue;
-
-      const groundY = engine.terrain.getSurfaceY(clamp(tuft.x, 0, GRID_W - 1));
-      const baseX = tuft.x * scaleX;
-      const baseY = (groundY + tuft.sinkY) * scaleY;
-
-      const drawH = tuft.height * scaleY;
-      const aspect = sprite.width / sprite.height;
-      const drawW = drawH * aspect * tuft.widthScale;
-
-      // Traveling sinusoidal wind gust wave across the meadow + rapid micro-flutter
-      const gustPhase = this.time * (2.15 + Math.abs(activeWind) * 2.4) - tuft.x * 0.036 + tuft.phase;
-      const wave = Math.sin(gustPhase) * (0.06 + Math.abs(activeWind) * 0.22);
-      const microFlutter = Math.sin(gustPhase * 2.4 + 1.2) * Math.abs(activeWind) * 0.045;
-      const totalBend = clamp(
-        (tuft.baseLean + activeWind * 0.56 + wave + microFlutter) / tuft.stiffness,
-        -0.88,
-        0.88
-      );
-
-      // Draw photographic tuft in 5 horizontal slices with quadratically increasing bend from root (0) to tip (1)
-      // so the real photographed blades curve naturally like living grass in the wind!
-      const sw = sprite.width;
-      const sh = sprite.height;
-      const sliceSrcH = sh / slices;
-      const sliceDstH = drawH / slices;
-      const flip = tuft.flipX ? -1 : 1;
-
-      for (let s = 0; s < slices; s++) {
-        // fracFromBase: 0 at soil root -> 1 at grass tips
-        const fracBottom = s / slices;
-        const fracTop = (s + 1) / slices;
-        const fracMid = (fracBottom + fracTop) * 0.5;
-
-        const offsetXBottom = totalBend * drawH * 0.52 * (fracBottom * fracBottom);
-        const offsetXTop = totalBend * drawH * 0.52 * (fracTop * fracTop);
-        const localShear = (offsetXTop - offsetXBottom) / Math.max(1, sliceDstH);
-
-        // Slight natural height compression when bent hard in high winds
-        const squash = 1 - Math.abs(totalBend) * 0.1 * fracMid;
-        const dstYBottom = baseY - fracBottom * drawH * squash;
-        const dstH = sliceDstH * squash + 0.9; // +0.9px subpixel overlap eliminates any seam between slices
-        const srcY = sh - (s + 1) * sliceSrcH;
-
-        ctx.save();
-        ctx.translate(baseX + offsetXBottom, dstYBottom);
-        // Horizontal shear anchored at this slice's bottom edge (direction-consistent whether flipped or not)
-        ctx.transform(flip, 0, -localShear, 1, 0, 0);
-        ctx.drawImage(
-          sprite,
-          0,
-          srcY,
-          sw,
-          sliceSrcH,
-          -drawW * 0.5,
-          -dstH,
-          drawW,
-          dstH
-        );
-        ctx.restore();
-      }
-    }
-
-    ctx.filter = 'none';
-
-    // Glistening raindrops clinging near foreground meadow blades during rain
-    if (targetLayer === 1 && weather.rainIntensity > 0.25) {
-      ctx.fillStyle = `rgba(224, 242, 255, ${(0.55 * weather.rainIntensity).toFixed(2)})`;
-      for (let i = 0; i < this.grassTufts.length; i += 2) {
-        const tuft = this.grassTufts[i];
-        if (tuft.layer !== 1) continue;
-        const groundY = engine.terrain.getSurfaceY(clamp(tuft.x, 0, GRID_W - 1));
-        const dx = (tuft.x + Math.sin(tuft.phase) * 3.2) * scaleX;
-        const dy = (groundY - tuft.height * 0.42) * scaleY;
-        ctx.beginPath();
-        ctx.arc(dx, dy, Math.max(1.2, scaleX * 0.36), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Soft cool frost sheen over upper grass tips when snowing
-    if (targetLayer === 1 && snowFrost > 0.35) {
-      const hY = (HORIZON_BASE_Y - 12) * scaleY;
-      const frostGrad = ctx.createLinearGradient(0, hY - 10 * scaleY, 0, (HORIZON_BASE_Y + 3) * scaleY);
-      frostGrad.addColorStop(0, `rgba(232, 242, 252, ${(snowFrost * 0.22).toFixed(2)})`);
-      frostGrad.addColorStop(1, 'rgba(232, 242, 252, 0)');
-      ctx.fillStyle = frostGrad;
-      ctx.fillRect(0, hY - 10 * scaleY, GRID_W * scaleX, 25 * scaleY);
-    }
-
-    ctx.restore();
   }
 
   private drawHorizonOrganicBlend(

@@ -286,9 +286,9 @@ function SolarHorizonArc({
 
   const p0x = 12;
   const p0y = 40;
-  const p1x = 110;
+  const p1x = 120;
   const p1y = -6;
-  const p2x = 208;
+  const p2x = 228;
   const p2y = 40;
 
   const t = progress;
@@ -296,7 +296,7 @@ function SolarHorizonArc({
   const sunX = inv * inv * p0x + 2 * inv * t * p1x + t * t * p2x;
   const sunY = inv * inv * p0y + 2 * inv * t * p1y + t * t * p2y;
 
-  const steps = 24;
+  const steps = 26;
   const elapsedPts: string[] = [];
   if (weather.isDay) {
     for (let i = 0; i <= steps; i++) {
@@ -318,8 +318,8 @@ function SolarHorizonArc({
         prominent ? 'opacity-100' : 'opacity-85'
       }`}
     >
-      <div className="w-[220px] flex items-center justify-between text-[11px] leading-none mb-0.5">
-        <span className="font-mono tabular-nums text-white/95 font-medium">
+      <div className="w-[240px] flex items-center justify-between text-[11px] leading-none mb-0.5">
+        <span className="font-mono tabular-nums text-white font-medium">
           H {formatTemp(weather.dailyHighC, unit)}
           <span className="text-white/45 mx-1">/</span>
           L {formatTemp(weather.dailyLowC, unit)}
@@ -328,9 +328,9 @@ function SolarHorizonArc({
       </div>
 
       <svg
-        width="220"
+        width="240"
         height="44"
-        viewBox="0 0 220 44"
+        viewBox="0 0 240 44"
         className="overflow-visible drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]"
         aria-label={`Sun up ${sunriseLabel}, sun down ${sunsetLabel}, high ${formatTemp(
           weather.dailyHighC,
@@ -349,9 +349,9 @@ function SolarHorizonArc({
         <line
           x1="4"
           y1="40"
-          x2="216"
+          x2="236"
           y2="40"
-          stroke="rgba(255, 255, 255, 0.38)"
+          stroke="rgba(255, 255, 255, 0.36)"
           strokeWidth="1"
           strokeDasharray="2.5 3"
         />
@@ -359,7 +359,7 @@ function SolarHorizonArc({
         <path
           d={`M ${p0x} ${p0y} Q ${p1x} ${p1y} ${p2x} ${p2y}`}
           fill="none"
-          stroke={prominent ? 'rgba(255, 255, 255, 0.36)' : 'rgba(191, 219, 254, 0.28)'}
+          stroke={prominent ? 'rgba(255, 255, 255, 0.34)' : 'rgba(191, 219, 254, 0.28)'}
           strokeWidth={prominent ? 1.75 : 1.4}
           strokeLinecap="round"
         />
@@ -392,7 +392,7 @@ function SolarHorizonArc({
         )}
       </svg>
 
-      <div className="w-[220px] flex items-center justify-between text-[11px] font-mono tabular-nums text-white/95 leading-none mt-0.5">
+      <div className="w-[240px] flex items-center justify-between text-[11px] font-mono tabular-nums text-white/95 leading-none mt-0.5">
         <span>Up {sunriseLabel}</span>
         <span>Down {sunsetLabel}</span>
       </div>
@@ -436,78 +436,134 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({ weather, unit, isL
 
   return (
     <header
-      className="pointer-events-none fixed inset-x-0 top-0 z-20 px-5 sm:px-8 md:px-12 pt-2.5 sm:pt-3.5"
+      className="pointer-events-none fixed inset-x-0 top-0 z-20 px-6 sm:px-9 md:px-12 pt-2.5 sm:pt-3.5"
       aria-label="Local weather, sun and moon cycle, and ambient clock"
     >
-      <div className="mx-auto max-w-[1480px] w-full flex items-start justify-between gap-4 sm:gap-6 tv-text-shadow">
-        {/* ZONE 1: Primary Focal Anchor — Daytime Weather by Day, Moon Phase by Night */}
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
+      {/* Symmetric 3-column grid: Left Weather/Moon Wing | Dead-Center Sun Cycle | Right Clock/Forecast Wing */}
+      <div className="mx-auto max-w-[1520px] w-full grid grid-cols-[1fr_auto_1fr] items-center gap-4 sm:gap-8 tv-text-shadow">
+        {/* LEFT WING: Primary Adaptive Anchor + Unified Live Conditions Line */}
+        <div className="flex flex-col items-start justify-center min-w-0">
           {isNight ? (
             <>
-              <MoonPhaseDisc moon={moon} size={46} prominent />
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span
-                    className="text-xl sm:text-2xl font-normal tracking-tight text-white leading-none whitespace-nowrap"
-                    style={{ fontFamily: 'var(--font-display)' }}
+              <div className="flex items-center gap-3 min-w-0">
+                <MoonPhaseDisc moon={moon} size={46} prominent />
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span
+                      className="text-2xl sm:text-[28px] font-normal tracking-tight text-white leading-none whitespace-nowrap"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      {moon.name}
+                    </span>
+                    <span className="text-xs font-mono tabular-nums text-blue-100/95 whitespace-nowrap">
+                      {moon.illuminationPct}% lit
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-white/90 whitespace-nowrap">
+                    <span className="font-mono tabular-nums font-medium text-white">
+                      {formatTemp(weather.temperatureC, unit)}
+                    </span>
+                    <span aria-hidden="true" className="text-white/45">
+                      ·
+                    </span>
+                    <span>{weather.conditionLabel}</span>
+                    <span aria-hidden="true" className="text-white/45">
+                      ·
+                    </span>
+                    <span className="truncate max-w-[180px] sm:max-w-[240px] text-white/80">
+                      {locationDisplay}
+                      {weather.source === 'preset' ? ' · Preview' : ''}
+                      {isLoading ? ' · Updating' : ''}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden md:flex items-center gap-2 mt-1.5 text-[11px] font-mono tabular-nums text-white/80 whitespace-nowrap">
+                <span>Lunar Day {moon.ageDays.toFixed(1)}</span>
+                <span aria-hidden="true" className="text-white/40">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  Wind {formatWind(weather.windSpeedKmh, unit)} {windCompass(weather.windDirectionDeg)}
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 16 16"
+                    className="text-white/80 shrink-0"
+                    style={{ transform: `rotate(${weather.windDirectionDeg}deg)` }}
+                    aria-hidden="true"
                   >
-                    {moon.name}
-                  </span>
-                  <span className="text-xs font-mono tabular-nums text-blue-100/95 whitespace-nowrap">
-                    {moon.illuminationPct}% lit
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 text-xs text-white/90 whitespace-nowrap">
-                  <span className="font-mono tabular-nums font-medium text-white">
-                    {formatTemp(weather.temperatureC, unit)}
-                  </span>
-                  <span aria-hidden="true" className="text-white/45">
-                    ·
-                  </span>
-                  <span>{weather.conditionLabel}</span>
-                  <span aria-hidden="true" className="text-white/45">
-                    ·
-                  </span>
-                  <span className="truncate max-w-[175px] sm:max-w-[230px] text-white/80">
-                    {locationDisplay}
-                    {weather.source === 'preset' ? ' · Preview' : ''}
-                    {isLoading ? ' · Updating' : ''}
-                  </span>
-                </div>
+                    <path d="M8 2 L11.5 13 L8 10.6 L4.5 13 Z" fill="currentColor" />
+                  </svg>
+                </span>
+                <span aria-hidden="true" className="text-white/40">
+                  ·
+                </span>
+                <span>Humidity {Math.round(weather.humidityPct)}%</span>
               </div>
             </>
           ) : (
             <>
-              <HeroWeatherArt condition={weather.skyCondition} isDay={weather.isDay} />
-              <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <HeroWeatherArt condition={weather.skyCondition} isDay={weather.isDay} />
                 <span
-                  className="text-4xl sm:text-[46px] font-light tracking-tight text-white tabular-nums leading-none"
+                  className="text-4xl sm:text-[46px] font-light tracking-tight text-white tabular-nums leading-none shrink-0"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {formatTemp(weather.temperatureC, unit)}
                 </span>
                 <div className="flex flex-col min-w-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-sm sm:text-base font-medium text-white leading-tight tracking-tight whitespace-nowrap">
-                      {weather.conditionLabel}
-                    </span>
-                    <span className="hidden sm:inline text-[11px] font-mono tabular-nums text-white/80 whitespace-nowrap">
-                      H {formatTemp(weather.dailyHighC, unit)} / L {formatTemp(weather.dailyLowC, unit)}
-                    </span>
-                  </div>
-                  <span className="text-xs text-white/85 truncate max-w-[200px] sm:max-w-[260px] mt-0.5">
+                  <span className="text-sm sm:text-base font-medium text-white leading-tight tracking-tight whitespace-nowrap">
+                    {weather.conditionLabel}
+                  </span>
+                  <span className="text-xs text-white/85 truncate max-w-[180px] sm:max-w-[260px] mt-0.5">
                     {locationDisplay}
                     {weather.source === 'preset' ? ' · Preview' : ''}
                     {isLoading ? ' · Updating' : ''}
                   </span>
                 </div>
               </div>
+
+              {/* Clean single-line meteorological metrics aligned directly under left weather */}
+              <div className="hidden md:flex items-center gap-2 mt-1.5 text-[11px] font-mono tabular-nums text-white/85 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1">
+                  Wind {formatWind(weather.windSpeedKmh, unit)} {windCompass(weather.windDirectionDeg)}
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 16 16"
+                    className="text-white/85 shrink-0"
+                    style={{ transform: `rotate(${weather.windDirectionDeg}deg)` }}
+                    aria-hidden="true"
+                  >
+                    <path d="M8 2 L11.5 13 L8 10.6 L4.5 13 Z" fill="currentColor" />
+                  </svg>
+                </span>
+                <span aria-hidden="true" className="text-white/40">
+                  ·
+                </span>
+                <span>Humidity {Math.round(weather.humidityPct)}%</span>
+                <span aria-hidden="true" className="text-white/40">
+                  ·
+                </span>
+                <span>Feels {formatTemp(weather.feelsLikeC, unit)}</span>
+                <span aria-hidden="true" className="hidden xl:inline text-white/40">
+                  ·
+                </span>
+                <span className="hidden xl:inline">
+                  {isPrecip
+                    ? `Precip ${weather.precipitationMm.toFixed(1)} mm`
+                    : `${Math.round(weather.pressureHpa)} hPa`}
+                </span>
+              </div>
             </>
           )}
         </div>
 
-        {/* ZONE 2: Sun-Up / Sun-Down Solar Arc Display with Daily High/Low (Always visible) */}
-        <div className="flex items-center pl-4 sm:pl-5 border-l border-white/20">
+        {/* DEAD CENTER: Sun-Up / Sun-Down Solar Horizon Arc with Daily High & Low */}
+        <div className="flex items-center justify-center">
+          <div className="hidden lg:block h-11 w-px bg-white/18 mr-7" aria-hidden="true" />
           <SolarHorizonArc
             weather={weather}
             unit={unit}
@@ -516,101 +572,54 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({ weather, unit, isL
             daylightNote={daylightNote}
             prominent={!isNight}
           />
+          <div className="hidden lg:block h-11 w-px bg-white/18 ml-7" aria-hidden="true" />
         </div>
 
-        {/* ZONE 3: Precision Atmospheric Conditions (Wind, Humidity, Pressure/Precip) */}
-        <div className="hidden lg:flex items-center gap-5 pl-5 border-l border-white/20 shrink-0">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-white/70 tracking-wide leading-none">Wind</span>
-            <div className="mt-1 flex items-center gap-1">
-              <span className="text-sm font-medium font-mono tabular-nums text-white whitespace-nowrap">
-                {formatWind(weather.windSpeedKmh, unit)}
+        {/* RIGHT WING: Ambient Clock & Mirrored Hourly Forecast Strip */}
+        <div className="flex flex-col items-end justify-center text-right min-w-0">
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex flex-col items-end justify-center">
+              <span className="text-xs sm:text-sm font-medium text-white/95 leading-tight whitespace-nowrap">
+                {dateString}
               </span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 16 16"
-                className="text-white/85 shrink-0"
-                style={{ transform: `rotate(${weather.windDirectionDeg}deg)` }}
-                aria-hidden="true"
-              >
-                <path d="M8 2 L11.5 13 L8 10.6 L4.5 13 Z" fill="currentColor" />
-              </svg>
-            </div>
-            <span className="text-[10px] font-mono tabular-nums text-white/75 mt-0.5 whitespace-nowrap">
-              {windCompass(weather.windDirectionDeg)} · Gusts {formatWind(weather.windGustsKmh, unit)}
-            </span>
-          </div>
-
-          <div className="flex flex-col min-w-[68px]">
-            <span className="text-[10px] text-white/70 tracking-wide leading-none">Humidity</span>
-            <span className="mt-1 text-sm font-medium font-mono tabular-nums text-white leading-none">
-              {Math.round(weather.humidityPct)}%
-            </span>
-            <div className="mt-1.5 h-[2px] w-full rounded-full bg-white/25 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-white/90"
-                style={{ width: `${Math.max(4, Math.min(100, weather.humidityPct))}%` }}
-              />
-            </div>
-            <span className="text-[10px] font-mono tabular-nums text-white/75 mt-1 whitespace-nowrap">
-              Feels {formatTemp(weather.feelsLikeC, unit)}
-            </span>
-          </div>
-
-          <div className="hidden xl:flex flex-col">
-            <span className="text-[10px] text-white/70 tracking-wide leading-none">
-              {isPrecip ? 'Precip' : 'Pressure'}
-            </span>
-            <span className="mt-1 text-sm font-medium font-mono tabular-nums text-white whitespace-nowrap leading-none">
-              {isPrecip
-                ? `${weather.precipitationMm.toFixed(1)} mm`
-                : `${Math.round(weather.pressureHpa)} hPa`}
-            </span>
-            <span className="text-[10px] font-mono tabular-nums text-white/75 mt-1.5 whitespace-nowrap">
-              Clouds {Math.round(weather.cloudCoverPct)}%
-            </span>
-          </div>
-        </div>
-
-        {/* ZONE 4: Frameless Ambient Clock, Quiet Daytime Moon & Hourly Strip */}
-        <div className="flex flex-col items-end text-right pl-4 sm:pl-5 border-l border-white/20 shrink-0">
-          <div className="flex items-baseline gap-1 leading-none">
-            <span
-              className="text-3xl sm:text-[42px] font-light tracking-tight text-white tabular-nums"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {clockDigits}
-            </span>
-            {clockMeridiem && (
-              <span className="text-xs sm:text-sm font-normal text-white/75 tracking-wide">
-                {clockMeridiem}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs text-white/85 whitespace-nowrap">
-            <span>{dateString}</span>
-            {!isNight && (
-              <>
-                <span aria-hidden="true" className="text-white/45">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1 text-white/80">
+              {!isNight ? (
+                <span className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-white/80 whitespace-nowrap">
                   <MoonPhaseDisc moon={moon} size={13} prominent={false} />
                   <span>{moon.name}</span>
                 </span>
-              </>
-            )}
+              ) : (
+                <span className="mt-0.5 text-[11px] font-mono tabular-nums text-white/75 whitespace-nowrap">
+                  Feels {formatTemp(weather.feelsLikeC, unit)} · {Math.round(weather.pressureHpa)} hPa
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-baseline gap-1 leading-none shrink-0">
+              <span
+                className="text-4xl sm:text-[46px] font-light tracking-tight text-white tabular-nums"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {clockDigits}
+              </span>
+              {clockMeridiem && (
+                <span className="text-xs sm:text-sm font-normal text-white/75 tracking-wide">
+                  {clockMeridiem}
+                </span>
+              )}
+            </div>
           </div>
 
+          {/* Mirrored single-line hourly outlook matching left wing's metrics row */}
           {weather.hourly.length > 0 && (
-            <div className="hidden xl:flex items-center gap-3 mt-1 text-[10px] font-mono tabular-nums">
-              {weather.hourly.slice(0, 3).map((pt) => (
-                <span key={pt.timeIso} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <div className="hidden md:flex items-center gap-3 mt-1.5 text-[11px] font-mono tabular-nums text-white/85 whitespace-nowrap">
+              {weather.hourly.slice(0, 4).map((pt) => (
+                <span key={pt.timeIso} className="inline-flex items-center gap-1">
                   <span className="text-white/70">{pt.hourLabel}</span>
                   <MiniHourlyIcon weatherCode={pt.weatherCode} />
                   <span className="text-white font-medium">{formatTemp(pt.tempC, unit)}</span>
+                  {pt.precipProb >= 25 && (
+                    <span className="text-sky-200/90 text-[10px]">{Math.round(pt.precipProb)}%</span>
+                  )}
                 </span>
               ))}
             </div>
