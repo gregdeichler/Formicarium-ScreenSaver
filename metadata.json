@@ -1,0 +1,10 @@
+{
+  "name": "Formicarium — Living Ant Colony Screensaver",
+  "description": "A hyper-realistic Google TV ant farm screensaver featuring live local weather, wind-swept surface grass, organic tunnel excavation, and authentic queen and worker ant behaviors.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
